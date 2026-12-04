@@ -21,19 +21,27 @@ NeuraHack is a synthetic-data demo for prioritizing water-network observations f
 
 ### 1. Install Git and choose a launch method
 
-The quickest clean-machine setup is Docker Compose:
+For the Docker path, install Git and Docker first:
 
-- **Windows/macOS:** Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/); it includes Docker Compose.
-- **Linux:** Install Docker Engine and the Docker Compose v2 plugin, and make sure the Docker daemon is running.
-- Verify Compose is available with `docker compose version`.
+- **Windows:** Install [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/). Use the WSL 2 backend when prompted, finish installation, launch Docker Desktop, and wait until it reports that the engine is running. Run the commands below in PowerShell or a WSL terminal.
+- **macOS:** Install [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/), launch it, and wait until Docker Desktop reports that it is running.
+- **Linux:** Install [Docker Engine](https://docs.docker.com/engine/install/) and the [Docker Compose plugin](https://docs.docker.com/compose/install/linux/), then start the Docker service using the instructions for your distribution.
 
-Docker runs the API and UI in containers, so you do not need to install Python or Node.js on the host.
+Open a new terminal after installation and verify that both the Docker client and Compose are available and the engine is responding:
+
+```sh
+docker --version
+docker compose version
+docker info
+```
+
+`docker info` must return server information. If it says it cannot connect to the daemon, start Docker Desktop (Windows/macOS) or the Docker service (Linux) before continuing. Docker builds the Python API and Node UI in containers, so Python and Node.js do not need to be installed on the host.
 
 For the local, non-Docker option, install Git, Python 3.10 or newer (including `venv` and `pip`), Node.js 20 or newer with npm, and `curl`. On Windows, use a WSL2 Linux distribution for this option; Docker Desktop is the simpler Windows path.
 
 ### 2. Clone the public repository
 
-Open Terminal, PowerShell, or a WSL terminal and run:
+Open Terminal, PowerShell, or a WSL terminal. Clone the repository, then change into the project directory (all following commands should be run from this directory):
 
 ```sh
 git clone https://github.com/ahmadeshtiak/neurahack-2026-water-command.git
@@ -42,13 +50,22 @@ cd neurahack-2026-water-command
 
 ### 3A. Start both services with Docker Compose (recommended)
 
-From the project directory:
+Build the API and UI images and start both services in the background:
 
 ```sh
-docker compose up --build
+docker compose up --build -d
 ```
 
-The first run downloads the images and installs container dependencies; allow a few minutes. Compose starts the FastAPI service, waits for its health check, then starts the UI. The baseline data is initialized automatically; no manual database setup is needed.
+The first build downloads the base images and installs dependencies inside the images, so it may take a few minutes. Compose starts the FastAPI service, waits for its health check, and only then starts the UI. On first startup, the API initializes the SQLite database from the bundled `Data_Pack/` and `Data_Pack_extension/` files; no manual data import or database setup is required.
+
+Check that the API is healthy and the UI is running:
+
+```sh
+docker compose ps
+docker compose logs --tail=100 api ui
+```
+
+The `api` service should show `healthy`; the `ui` service should show `running`. For live logs, use `docker compose logs -f api ui`. Press `Ctrl+C` to stop following logs; this does not stop the containers.
 
 Open:
 
@@ -56,7 +73,7 @@ Open:
 - API and Swagger: <http://localhost:8000/docs>
 - API health: <http://localhost:8000/health>
 
-Verify the API returned HTTP 200:
+Verify that health returns `HTTP 200` and `db_ok: true`:
 
 ```sh
 curl -i http://localhost:8000/health
@@ -64,25 +81,37 @@ curl -i http://localhost:8000/health
 
 In Windows PowerShell, use `curl.exe -i http://localhost:8000/health` if `curl` resolves to the PowerShell alias.
 
-To run in the background and inspect service status/logs:
+To run Compose in the foreground instead, use `docker compose up --build`; the logs stay in that terminal. Press `Ctrl+C` to stop the services.
+
+To restart the existing containers:
 
 ```sh
-docker compose up --build -d
-docker compose ps
-docker compose logs -f api ui
+docker compose restart
 ```
 
-Press `Ctrl+C` to stop viewing logs, then stop and remove the containers with:
+To stop and remove the containers and Compose network:
 
 ```sh
 docker compose down
 ```
 
-To run only the backend/API (without the UI):
+There is no database volume in the demo Compose setup. Removing the containers with `docker compose down` also removes their local demo database; the next `up` initializes a fresh baseline.
+
+To run only the backend/API (without building or starting the UI):
 
 ```sh
 docker compose up --build api
 ```
+
+The API-only mode exposes <http://localhost:8000/docs> and <http://localhost:8000/health>. Stop it with `Ctrl+C` if running in the foreground, then use `docker compose down` to remove its container.
+
+#### Docker troubleshooting
+
+- **Docker daemon unavailable:** Start Docker Desktop or the Linux Docker service, then retry `docker info`.
+- **API is unhealthy or UI is not starting:** Check `docker compose ps` and `docker compose logs api`; the UI waits for the API health check to pass.
+- **Port 8000 or 5173 is already allocated:** Stop another app using that port. If you started this project with `./run.sh`, stop it with `Ctrl+C` before starting Compose.
+- **Need a clean demo state:** Run `docker compose exec api python -m app.cli reset`. This resets the database inside the running API container to the baseline.
+- **Build from the right directory:** Run Compose commands from the cloned `neurahack-2026-water-command` project root, where `docker-compose.yml` is located.
 
 ### 3B. Start locally without Docker
 
