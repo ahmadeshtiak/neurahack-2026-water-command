@@ -1,6 +1,6 @@
 # Architecture
 
-The API reads the SQLite baseline and computes the queue on request. The UI is a separate Compose service and will be built when the teammate's `ui/` source is merged.
+The API reads the SQLite baseline and computes the queue on request. The integrated Vite operator UI lives in the project-root `ui/` directory and is available both through the local launcher and as a separate Compose service.
 
 ```mermaid
 flowchart LR
