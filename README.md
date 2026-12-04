@@ -17,39 +17,98 @@ NeuraHack is a synthetic-data demo for prioritizing water-network observations f
 | 9 | Load-test method & results | [`tests/load_test.py`](tests/load_test.py), [`docs/LOAD_TEST_REPORT.md`](docs/LOAD_TEST_REPORT.md) |
 | 10 | Live demo & pre-demo check | [`scripts/pre_demo_check.py`](scripts/pre_demo_check.py), `python -m app.cli replay B` / `C` |
 
-## Run the API and UI
+## A-to-Z: run from a clean machine
 
-Requirements: Docker Engine and the Docker Compose plugin.
+### 1. Install Git and choose a launch method
+
+The quickest clean-machine setup is Docker Compose:
+
+- **Windows/macOS:** Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/); it includes Docker Compose.
+- **Linux:** Install Docker Engine and the Docker Compose v2 plugin, and make sure the Docker daemon is running.
+- Verify Compose is available with `docker compose version`.
+
+Docker runs the API and UI in containers, so you do not need to install Python or Node.js on the host.
+
+For the local, non-Docker option, install Git, Python 3.10 or newer (including `venv` and `pip`), Node.js 20 or newer with npm, and `curl`. On Windows, use a WSL2 Linux distribution for this option; Docker Desktop is the simpler Windows path.
+
+### 2. Clone the public repository
+
+Open Terminal, PowerShell, or a WSL terminal and run:
+
+```sh
+git clone https://github.com/ahmadeshtiak/neurahack-2026-water-command.git
+cd neurahack-2026-water-command
+```
+
+### 3A. Start both services with Docker Compose (recommended)
+
+From the project directory:
 
 ```sh
 docker compose up --build
 ```
 
-The API listens at <http://localhost:8000>, and the operator UI is at <http://localhost:5173>. Confirm the API is ready:
+The first run downloads the images and installs container dependencies; allow a few minutes. Compose starts the FastAPI service, waits for its health check, then starts the UI. The baseline data is initialized automatically; no manual database setup is needed.
+
+Open:
+
+- Operator UI: <http://localhost:5173>
+- API and Swagger: <http://localhost:8000/docs>
+- API health: <http://localhost:8000/health>
+
+Verify the API returned HTTP 200:
 
 ```sh
 curl -i http://localhost:8000/health
 ```
 
-## Local launch without Docker
+In Windows PowerShell, use `curl.exe -i http://localhost:8000/health` if `curl` resolves to the PowerShell alias.
 
-On Linux/macOS, `./run.sh` creates and activates `.venv` if needed, installs the declared Python dependencies, resets the database to the clean baseline, starts the API, waits for `/health`, and starts the Vite UI. It installs UI dependencies from the lockfile when needed. Press `Ctrl+C` to stop both processes.
+To run in the background and inspect service status/logs:
+
+```sh
+docker compose up --build -d
+docker compose ps
+docker compose logs -f api ui
+```
+
+Press `Ctrl+C` to stop viewing logs, then stop and remove the containers with:
+
+```sh
+docker compose down
+```
+
+To run only the backend/API (without the UI):
+
+```sh
+docker compose up --build api
+```
+
+### 3B. Start locally without Docker
+
+Use this option on Linux/macOS or inside WSL2. From the project directory:
 
 ```sh
 ./run.sh
 ```
 
-Open <http://localhost:5173> for the UI, <http://localhost:8000/docs> for Swagger, and <http://localhost:8000/health> for health status. The browser API base URL defaults to `http://localhost:8000`; override it with `VITE_API_BASE_URL` when launching Vite if needed.
+The script creates `.venv` if needed, installs Python requirements, resets SQLite to the clean demo baseline, starts the API, waits for `/health`, installs frontend packages from the lockfile if needed, then starts the Vite UI. Keep this terminal open; press `Ctrl+C` to stop both services.
 
-The UI is a Vite app in `ui/`, wired to the response shapes in `docs/API_CONTRACT.md`. It includes the live ranked queue and DMA details, human-owned case transitions and audit exports, Scenario A–E replay/reset, the fallback toggle, health/metrics, and ingest quarantine. To install or build it separately:
+Open <http://localhost:5173> for the UI, <http://localhost:8000/docs> for Swagger, and <http://localhost:8000/health> for health status.
+
+If you prefer to set up the dependencies yourself, install Python requirements at the project root and UI dependencies from `ui/`:
 
 ```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 cd ui
-npm install
+npm ci
 npm run build
+cd ..
 ```
 
-The Compose UI service uses port 5173 and `VITE_API_BASE_URL=http://localhost:8000`. Stop local processes with `Ctrl+C`; use `docker compose down` to remove containers.
+Then start the API and UI with `./run.sh`. The UI is a Vite app in `ui/` and uses `VITE_API_BASE_URL` (default `http://localhost:8000`).
 
 ## Data loading and database
 
