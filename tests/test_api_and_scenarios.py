@@ -191,6 +191,16 @@ def test_queue_and_dma_detail_endpoints_return_operator_data(api_client):
     assert queue.status_code == 200
     assert queue.json()["policy_version"]
     assert queue.json()["queue"]
+    queue_by_dma = {
+        row["dma_id"]: row for row in queue.json()["queue"]
+    }
+    assert len(queue_by_dma) == 8
+    assert queue_by_dma["DMA-GUL-014"]["centroid_lat"] == pytest.approx(23.7563)
+    assert queue_by_dma["DMA-GUL-014"]["centroid_lon"] == pytest.approx(90.3689)
+    assert all(
+        row["centroid_lat"] is not None and row["centroid_lon"] is not None
+        for row in queue_by_dma.values()
+    )
 
     details = api_client.get("/api/dmas/DMA-GUL-014")
     assert details.status_code == 200

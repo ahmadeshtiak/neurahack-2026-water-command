@@ -56,6 +56,8 @@ Returns the ranked DMA entries. `fallback_inputs` is `null` in normal mode and c
       "recommended_crew_type": "<string>",
       "dispatch_status": "<string>",
       "dma_name": "<string>",
+      "centroid_lat": "<number or null>",
+      "centroid_lon": "<number or null>",
       "patterns": ["<string>"],
       "factor_breakdown": {
         "temporal": "<number>",

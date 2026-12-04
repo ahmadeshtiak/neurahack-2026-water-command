@@ -10,7 +10,7 @@ NeuraHack is a synthetic-data demo for prioritizing water-network observations f
 | 2 | Setup & deployment | [`README.md`](README.md), [`run.sh`](run.sh), [`docker-compose.yml`](docker-compose.yml), [`deploy/`](deploy/) |
 | 3 | Architecture diagram | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | 4 | ≥3 Intelligence roles & validation | [`app/intelligence/`](app/intelligence/), [`tests/test_intelligence.py`](tests/test_intelligence.py), [`docs/DATA_NOTE.md`](docs/DATA_NOTE.md) |
-| 5 | Operator UI (queue, cases, explanations) | [`ui/`](ui/) (<http://localhost:5173>) |
+| 5 | Operator UI (DMA map, queue, cases, explanations) | [`ui/`](ui/) (<http://localhost:5173>) |
 | 6 | Data & responsible-design notes | [`docs/DATA_NOTE.md`](docs/DATA_NOTE.md), [`docs/RESPONSIBLE_DESIGN.md`](docs/RESPONSIBLE_DESIGN.md) |
 | 7 | Observability evidence | [`docs/OBSERVABILITY_EVIDENCE.md`](docs/OBSERVABILITY_EVIDENCE.md), `/health`, `/metrics` |
 | 8 | Resilience demonstration | Fallback toggle (`/api/resilience/fallback`), [`invalid_ingest.csv`](Data_Pack/samples/invalid_ingest.csv) quarantine |
@@ -137,7 +137,7 @@ npm run build
 cd ..
 ```
 
-Then start the API and UI with `./run.sh`. The UI is a Vite app in `ui/` and uses `VITE_API_BASE_URL` (default `http://localhost:8000`).
+Then start the API and UI with `./run.sh`. The Vite UI in `ui/` includes an interactive schematic DMA centroid locator (not service-area boundaries) and uses `VITE_API_BASE_URL` (default `http://localhost:8000`).
 
 ## Data loading and database
 

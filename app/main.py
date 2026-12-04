@@ -514,7 +514,7 @@ def build_queue(
         }
         fusion_by_dma = {row["dma_id"]: row for row in fused}
         fusion_decisions = len(fused)
-    dma_names = {str(row["dma_id"]): str(row["name"]) for row in dmas}
+    dma_metadata = {str(row["dma_id"]): dict(row) for row in dmas}
 
     queue = []
     for row in ranked:
@@ -522,10 +522,13 @@ def build_queue(
         temporal_role = temporal_by_dma.get(dma_id, {})
         citizen_role = citizen_by_dma.get(dma_id, {})
         fusion = fusion_by_dma.get(dma_id, {})
+        dma = dma_metadata.get(dma_id, {})
         queue.append(
             {
                 **row,
-                "dma_name": dma_names.get(dma_id, dma_id),
+                "dma_name": dma.get("name", dma_id),
+                "centroid_lat": dma.get("centroid_lat"),
+                "centroid_lon": dma.get("centroid_lon"),
                 "patterns": list(temporal_role.get("patterns") or []),
                 "factor_breakdown": row["factors"],
                 "evidence": fusion.get(
@@ -547,7 +550,7 @@ def build_queue(
                 "unique_report_count": citizen_role.get("unique_report_count"),
                 "conflict_detected": bool(fusion.get("conflict_detected")),
                 "bangla_alert_summary": _bangla_alert(
-                    {**row, "dma_name": dma_names.get(dma_id, dma_id)},
+                    {**row, "dma_name": dma.get("name", dma_id)},
                     temporal_role,
                     fusion,
                     fallback,

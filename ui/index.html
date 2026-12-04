@@ -158,6 +158,32 @@
   .dma.high{background:#111; color:#f2f2f2;} .dma.high .nm,.dma.high .st{color:#bdbdbd;}
   .dma.hatch{background:repeating-linear-gradient(45deg,#f2f2f2 0 6px,#d8d8d8 6px 9px);}
   .dma.dots{background:radial-gradient(#c9c9c9 1px, transparent 1.4px); background-size:9px 9px;}
+  .dma-map-card{border:var(--hard); background:var(--panel); padding:18px; margin:18px 0 28px; box-shadow:6px 6px 0 rgba(0,0,0,.1);}
+  .dma-map-card h3{font-family:var(--pixel); font-size:16px; text-transform:uppercase;}
+  .dma-map-card p{font-size:12.5px; color:var(--ink-soft); margin:5px 0 12px; max-width:90ch;}
+  .dma-map-viewport{overflow-x:auto; background:#fff; border:1px solid var(--line);}
+  .dma-map{display:block; width:100%; min-width:720px; height:auto; font-family:var(--mono);}
+  .map-frame{fill:#f7f7f7; stroke:#111; stroke-width:2;}
+  .map-grid{stroke:#d2d2d2; stroke-width:1; stroke-dasharray:3 5;}
+  .map-tick,.map-axis{fill:#555; font-size:12px;}
+  .map-axis{font-weight:700;}
+  .map-title{fill:#111; font-size:15px; font-weight:700;}
+  .map-marker,.map-legend-entry{cursor:pointer;}
+  .map-marker circle,.map-legend-entry circle{fill:#fff; stroke:#111; stroke-width:2;}
+  .map-marker.priority circle,.map-legend-entry.priority circle{fill:#111;}
+  .map-marker.review circle,.map-legend-entry.review circle{stroke-dasharray:4 3;}
+  .map-marker.degraded circle,.map-legend-entry.degraded circle{fill:url(#mapHatch);}
+  .map-rank{fill:#111; font-size:12px; font-weight:700; text-anchor:middle; pointer-events:none;}
+  .map-marker.priority .map-rank,.map-legend-entry.priority .map-rank{fill:#fff;}
+  .map-marker:hover circle,.map-legend-entry:hover circle,
+  .map-marker:focus circle,.map-legend-entry:focus circle{stroke-width:4;}
+  .map-marker:focus,.map-legend-entry:focus{outline:none;}
+  .map-id{fill:#111; font-size:12px; font-weight:700; pointer-events:none;}
+  .map-name{fill:#555; font-size:11px; pointer-events:none;}
+  .map-legend-heading{fill:#111; font-size:14px; font-weight:700;}
+  .map-legend-note{fill:#555; font-size:11px;}
+  .map-legend-entry text{pointer-events:none;}
+  .map-summary{font-size:12px; color:var(--ink-mute); margin-top:10px;}
   .quirks{display:flex; flex-wrap:wrap; gap:8px;}
   .quirks .chip{font-size:12.5px;}
 
@@ -344,7 +370,15 @@
   <section id="signals">
     <div class="wrap">
       <div class="sec-head"><h2>Signals &amp; DMA Board</h2><span class="tag">grayscale status encoding — no decorative color</span></div>
-      <p class="sec-sub">DMA cards and signal summaries are loaded from the live ranked queue. Select a DMA to inspect its latest metrics, reports, sites, and active case.</p>
+      <p class="sec-sub">The centroid map, DMA cards, and signal summaries are loaded from the live ranked queue. Select a map marker or DMA card to inspect its latest metrics, reports, sites, and active case.</p>
+      <div class="dma-map-card">
+        <h3>DMA centroid map</h3>
+        <p>Schematic longitude/latitude locator from DMA master coordinates. These are approximate centroids, not pipe routes or service-area boundaries; boundary data is incomplete.</p>
+        <div class="dma-map-viewport">
+          <svg id="dmaMap" class="dma-map" viewBox="0 0 1040 470" role="group" aria-label="Interactive map of DMA centroid locations"></svg>
+        </div>
+        <div class="map-summary" id="dmaMapSummary" aria-live="polite">Loading DMA locations…</div>
+      </div>
       <div class="dma-grid" id="dmaGrid"></div>
       <div class="sec-head"><h2 style="font-size:16px">Ingest hardening</h2><span class="tag">quirks handled, not cleaned away</span></div>
       <div class="quirks">
@@ -814,6 +848,110 @@ byId("btnAuditJson").addEventListener("click", () => setBusyAndRun(() => downloa
 byId("btnAuditCsv").addEventListener("click", () => setBusyAndRun(() => downloadAudit("csv")));
 
 /* ══════════════ 5 · DMA DETAILS AND OBSERVABILITY ══════════════ */
+function mapStatusClass(item) {
+  if (item.rank_frozen || item.role_gaps?.length) return "degraded";
+  if (item.review_required) return "review";
+  return item.rank <= 2 ? "priority" : "normal";
+}
+
+function renderDmaMap() {
+  const map = byId("dmaMap");
+  const points = dashboard.queue.filter((item) =>
+    item.centroid_lat != null && item.centroid_lon != null &&
+    Number.isFinite(Number(item.centroid_lat)) &&
+    Number.isFinite(Number(item.centroid_lon))
+  );
+  if (!points.length) {
+    map.innerHTML = '<text class="map-title" x="30" y="50">No DMA centroid coordinates available.</text>';
+    byId("dmaMapSummary").textContent = "The API queue did not return any usable DMA coordinates.";
+    return;
+  }
+
+  const minLatitude = Math.min(...points.map((item) => Number(item.centroid_lat)));
+  const maxLatitude = Math.max(...points.map((item) => Number(item.centroid_lat)));
+  const minLongitude = Math.min(...points.map((item) => Number(item.centroid_lon)));
+  const maxLongitude = Math.max(...points.map((item) => Number(item.centroid_lon)));
+  const latitudeMargin = Math.max((maxLatitude - minLatitude) * 0.1, 0.005);
+  const longitudeMargin = Math.max((maxLongitude - minLongitude) * 0.1, 0.005);
+  const bounds = {
+    minLatitude: minLatitude - latitudeMargin,
+    maxLatitude: maxLatitude + latitudeMargin,
+    minLongitude: minLongitude - longitudeMargin,
+    maxLongitude: maxLongitude + longitudeMargin
+  };
+  const plot = { left: 76, top: 54, width: 580, height: 338 };
+  const xFor = (longitude) =>
+    plot.left + (longitude - bounds.minLongitude) /
+      (bounds.maxLongitude - bounds.minLongitude) * plot.width;
+  const yFor = (latitude) =>
+    plot.top + plot.height - (latitude - bounds.minLatitude) /
+      (bounds.maxLatitude - bounds.minLatitude) * plot.height;
+
+  const grid = Array.from({ length: 5 }, (_, index) => {
+    const fraction = index / 4;
+    const x = plot.left + fraction * plot.width;
+    const y = plot.top + fraction * plot.height;
+    const longitude = bounds.minLongitude + fraction *
+      (bounds.maxLongitude - bounds.minLongitude);
+    const latitude = bounds.maxLatitude - fraction *
+      (bounds.maxLatitude - bounds.minLatitude);
+    return `
+      <line class="map-grid" x1="${x}" y1="${plot.top}" x2="${x}" y2="${plot.top + plot.height}"></line>
+      <line class="map-grid" x1="${plot.left}" y1="${y}" x2="${plot.left + plot.width}" y2="${y}"></line>
+      <text class="map-tick" x="${x}" y="${plot.top + plot.height + 22}" text-anchor="middle">${longitude.toFixed(3)}°E</text>
+      <text class="map-tick" x="${plot.left - 10}" y="${y + 4}" text-anchor="end">${latitude.toFixed(3)}°N</text>`;
+  }).join("");
+
+  const markers = points.map((item) => {
+    const x = xFor(Number(item.centroid_lon));
+    const y = yFor(Number(item.centroid_lat));
+    const status = mapStatusClass(item);
+    const title = `${item.dma_id} · ${item.dma_name || item.dma_id} · rank ${item.rank} · ${status}`;
+    return `<g class="map-marker ${status}" data-dma="${escapeHtml(item.dma_id)}"
+        tabindex="0" role="button" aria-label="${escapeHtml(title)}">
+      <title>${escapeHtml(title)}</title>
+      <circle cx="${x}" cy="${y}" r="15"></circle>
+      <text class="map-rank" x="${x}" y="${y + 4}">${escapeHtml(item.rank)}</text>
+    </g>`;
+  }).join("");
+
+  const legend = [...points].sort((a, b) => a.rank - b.rank).map((item, index) => {
+    const y = 82 + index * 46;
+    const status = mapStatusClass(item);
+    const title = `${item.dma_id} · ${item.dma_name || item.dma_id} · rank ${item.rank} · ${status}`;
+    return `<g class="map-legend-entry ${status}" data-dma="${escapeHtml(item.dma_id)}"
+        transform="translate(720 ${y})" tabindex="0" role="button"
+        aria-label="Open ${escapeHtml(title)}">
+      <title>${escapeHtml(title)}</title>
+      <circle cx="14" cy="0" r="13"></circle>
+      <text class="map-rank" x="14" y="4">${escapeHtml(item.rank)}</text>
+      <text class="map-id" x="38" y="-2">${escapeHtml(item.dma_id)}</text>
+      <text class="map-name" x="38" y="15">${escapeHtml(item.dma_name || "Name unavailable")}</text>
+    </g>`;
+  }).join("");
+
+  map.innerHTML = `
+    <title id="dmaMapTitle">Interactive DMA centroid locator</title>
+    <desc id="dmaMapDescription">Schematic longitude and latitude plot. Select a numbered marker or its legend entry to open DMA details.</desc>
+    <defs>
+      <pattern id="mapHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="7" fill="#fff"></rect>
+        <line x1="0" y1="0" x2="0" y2="7" stroke="#777" stroke-width="3"></line>
+      </pattern>
+    </defs>
+    <rect class="map-frame" x="${plot.left}" y="${plot.top}" width="${plot.width}" height="${plot.height}"></rect>
+    <text class="map-title" x="${plot.left}" y="28">DMA locations · ranked queue</text>
+    ${grid}
+    <text class="map-axis" x="${plot.left + plot.width / 2}" y="448" text-anchor="middle">Longitude</text>
+    <text class="map-legend-heading" x="720" y="35">Rank / DMA</text>
+    <text class="map-legend-note" x="720" y="55">Select a row or map marker</text>
+    ${markers}
+    ${legend}`;
+  byId("dmaMapSummary").textContent =
+    `${points.length} of ${dashboard.queue.length} DMAs plotted from master-data centroids. ` +
+    "Hatched markers indicate a role gap or frozen rank; dashed markers require review; black markers are currently ranked 1–2.";
+}
+
 function renderDmaCards() {
   byId("dmaGrid").innerHTML = dashboard.queue.map((item) => {
     const patterns = item.patterns || [];
@@ -827,6 +965,7 @@ function renderDmaCards() {
       <span class="st">${escapeHtml(signal || "No pattern reported")}</span>
     </button>`;
   }).join("");
+  renderDmaMap();
 }
 
 async function showDmaDetails(dmaId) {
@@ -863,6 +1002,17 @@ byId("queueBody").addEventListener("click", (event) => {
 byId("dmaGrid").addEventListener("click", (event) => {
   const button = event.target.closest("[data-dma]");
   if (button) setBusyAndRun(() => showDmaDetails(button.dataset.dma));
+});
+byId("dmaMap").addEventListener("click", (event) => {
+  const marker = event.target.closest("[data-dma]");
+  if (marker) setBusyAndRun(() => showDmaDetails(marker.dataset.dma));
+});
+byId("dmaMap").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const marker = event.target.closest("[data-dma]");
+  if (!marker) return;
+  event.preventDefault();
+  setBusyAndRun(() => showDmaDetails(marker.dataset.dma));
 });
 
 async function refreshObservability() {
