@@ -1,0 +1,5 @@
+jsonschema>=4.18,<5
+pytest>=8,<9
+fastapi>=0.110,<0.116
+httpx>=0.27,<0.28
+uvicorn>=0.29,<1

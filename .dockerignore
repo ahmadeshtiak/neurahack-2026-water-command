@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+ui/node_modules/
+ui/dist/
+JALGUARD-main/

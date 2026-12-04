@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JALGUARD — NRW Command Platform · NeuraHack 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#efefef; --panel:#f7f7f7; --ink:#111; --ink-soft:#3c3c3c; --ink-mute:#7a7a7a;
+    --line:#c9c9c9; --hard:2px solid #111;
+    --mono:'Courier Prime','Courier New',monospace;
+    --pixel:'Silkscreen','Courier New',monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--mono); font-size:15px; line-height:1.55;
+    /* faint vertical panel seams, like the reference */
+    background-image:
+      linear-gradient(90deg, rgba(0,0,0,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.045) 1px, transparent 1px);
+    background-size:200% 100%, 200% 100%;
+    background-position:33.3% 0, 66.6% 0;
+  }
+  a{color:var(--ink);}
+  .wrap{max-width:1240px; margin:0 auto; padding:0 32px;}
+
+  /* ── top bar ─────────────────────────────── */
+  header{position:sticky; top:0; z-index:50; background:rgba(239,239,239,.92); backdrop-filter:blur(3px); border-bottom:1px solid var(--line);}
+  .topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 0;}
+  .logo svg{display:block;}
+  nav{display:flex; gap:34px;}
+  nav a{font-size:14px; letter-spacing:.02em; text-decoration:none; padding-bottom:3px; border-bottom:2px solid transparent;}
+  nav a:hover, nav a.active{border-bottom:2px solid #111;}
+  .nav-status{font-size:12px; color:var(--ink-mute); border:1px solid var(--line); padding:2px 8px;}
+  .nav-status b{color:var(--ink);}
+  @media (max-width:820px){ nav{display:none;} }
+
+  /* ── hero ────────────────────────────────── */
+  .hero{position:relative; padding:64px 0 40px; min-height:640px;}
+  .hero-grid{display:grid; grid-template-columns:1.18fr .82fr; gap:20px; align-items:center;}
+  h1.display{
+    font-family:var(--pixel); font-weight:700; text-transform:uppercase;
+    font-size:clamp(38px, 5.3vw, 74px); line-height:1.02; letter-spacing:.01em; color:#141414;
+  }
+  h1.display .l2{display:block;}
+  .hero-sub{margin:28px 0 30px; max-width:46ch; color:var(--ink-soft); font-size:16px;}
+  .cta-row{display:flex; align-items:center; gap:26px; flex-wrap:wrap;}
+  .btn{
+    display:inline-block; background:#111; color:#f5f5f5; border:var(--hard);
+    font-family:var(--mono); font-weight:700; font-size:15px; padding:13px 22px;
+    cursor:pointer; text-decoration:none; box-shadow:4px 4px 0 rgba(0,0,0,.18);
+    transition:transform .06s ease, box-shadow .06s ease;
+  }
+  .btn:hover{transform:translate(-1px,-1px); box-shadow:6px 6px 0 rgba(0,0,0,.2);}
+  .btn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.2);}
+  .btn.ghost{background:transparent; color:var(--ink); box-shadow:none; border-color:transparent; padding:13px 6px;}
+  .btn.ghost:hover{border-bottom:2px solid #111; transform:none;}
+  .stats{margin-top:44px; font-size:12.5px; color:var(--ink-soft); display:flex; gap:6px; flex-wrap:nowrap; white-space:nowrap;}
+  .stats .dot{color:#111; padding:0 5px;}
+
+  /* mascot stage */
+  .stage{position:relative; height:560px;}
+  .stage canvas{position:absolute; left:50%; bottom:26px; transform:translateX(-50%); width:min(420px,80%); image-rendering:pixelated;}
+  .scanlines{position:absolute; left:0; right:0; top:0; bottom:0; pointer-events:none;
+    background:repeating-linear-gradient(180deg, rgba(0,0,0,.14) 0 1px, transparent 1px 4px); mix-blend-mode:multiply;}
+  .bubble{
+    position:absolute; top:26px; right:0%; max-width:340px; min-width:250px;
+    background:#fff; border:var(--hard); box-shadow:5px 5px 0 rgba(0,0,0,.16);
+    padding:14px 16px; font-size:14.5px; line-height:1.5; z-index:5;
+  }
+  .bubble::after{content:""; position:absolute; left:26px; bottom:-12px;
+    width:0; height:0; border:8px solid transparent; border-top:12px solid #111; border-bottom:0;}
+  .cursor{display:inline-block; width:9px; height:16px; background:#111; vertical-align:-2px; margin-left:3px; animation:blink 1s steps(1) infinite;}
+  @keyframes blink{50%{opacity:0;}}
+
+  /* ── sections ────────────────────────────── */
+  section{border-top:1px solid var(--line); padding:56px 0 64px;}
+  .sec-head{display:flex; align-items:baseline; gap:18px; margin-bottom:8px;}
+  .sec-head h2{font-family:var(--pixel); font-size:26px; text-transform:uppercase; letter-spacing:.02em;}
+  .sec-head .tag{font-size:12px; color:var(--ink-mute);}
+  .sec-sub{color:var(--ink-soft); margin-bottom:28px; max-width:70ch;}
+
+  /* scenario toggles + banner */
+  .sc-toggle{display:inline-flex; flex-wrap:wrap; border:var(--hard); background:#fff; margin-bottom:18px;}
+  .sc-toggle button{font-family:var(--mono); font-weight:700; font-size:13.5px; background:transparent; border:none; border-right:1px solid #111; padding:9px 18px; cursor:pointer;}
+  .sc-toggle button:last-child{border-right:none;}
+  .sc-toggle button.on{background:#111; color:#f5f5f5;}
+  .banner{display:none; border:var(--hard); background:repeating-linear-gradient(45deg,#e6e6e6 0 10px,#f2f2f2 10px 20px); padding:10px 14px; font-weight:700; font-size:13.5px; margin-bottom:18px;}
+  .banner.show{display:block;}
+
+  /* queue table */
+  table.queue{width:100%; border-collapse:collapse; background:var(--panel); border:var(--hard);}
+  table.queue th{font-size:12px; text-transform:uppercase; letter-spacing:.08em; text-align:left; color:var(--ink-soft); padding:10px 12px; border-bottom:var(--hard); background:#e9e9e9;}
+  table.queue td{padding:14px 12px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13.5px;}
+  tr.case-row:hover{background:#e4e4e4;}
+  .dma-id{font-weight:700; white-space:nowrap;}
+  .rank{font-family:var(--pixel); font-size:18px;}
+  .pattern{font-weight:700;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; max-width:420px;}
+  .chip{border:1px solid #111; background:#fff; padding:2px 8px; font-size:12px; white-space:nowrap;}
+  .chip.warn{background:#111; color:#f5f5f5;}
+  .factors{display:flex; gap:14px;}
+  .factor{text-align:center;}
+  .factor .lbl{font-size:10px; color:var(--ink-mute); letter-spacing:.06em;}
+  .factor .cells{letter-spacing:1px; font-size:12px; white-space:nowrap;}
+  .conf{white-space:nowrap;}
+  .badge{display:inline-block; border:var(--hard); padding:2px 9px; font-size:11.5px; font-weight:700; letter-spacing:.05em;}
+  .badge.high{background:#111; color:#f5f5f5;}
+  .badge.med{background:#bbb;}
+  .badge.low{background:#e6e6e6;}
+  .badge.rr{background:#fff; border-style:dashed;}
+  .badge.stale{background:repeating-linear-gradient(45deg,#111 0 4px,#777 4px 8px); color:#fff; border-color:#111;}
+  .caveat{display:block; margin-top:6px; font-size:12px; color:#444; font-style:italic;}
+  .flat-row td{color:var(--ink-mute); font-size:12.5px; padding:8px 12px;}
+
+  /* case workflow */
+  .case-grid{display:grid; grid-template-columns:1.4fr 1fr; gap:28px;}
+  .card{background:var(--panel); border:var(--hard); box-shadow:6px 6px 0 rgba(0,0,0,.12); padding:22px;}
+  .card h3{font-family:var(--pixel); font-size:16px; margin-bottom:4px; text-transform:uppercase;}
+  .card input,.card select{display:block; width:100%; margin:6px 0 12px; padding:8px; border:1px solid var(--ink); background:#fff; font:inherit;}
+  .meta{display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; margin:14px 0; font-size:13.5px;}
+  .meta .k{color:var(--ink-mute); font-size:12px; text-transform:uppercase; letter-spacing:.06em;}
+  .actions{display:flex; gap:10px; flex-wrap:wrap; margin:16px 0 6px;}
+  .btn.small{padding:8px 14px; font-size:13px;}
+  .btn.small:disabled{opacity:.35; cursor:not-allowed; transform:none; box-shadow:4px 4px 0 rgba(0,0,0,.1);}
+  .guard-note{font-size:12px; color:var(--ink-mute); border-top:1px dashed var(--line); padding-top:10px;}
+  .timeline{list-style:none; margin-top:14px; border-left:2px solid #111; padding-left:14px; max-height:220px; overflow:auto;}
+  .timeline li{font-size:12.5px; margin-bottom:8px; position:relative;}
+  .timeline li::before{content:"■"; position:absolute; left:-19px; font-size:8px; top:3px;}
+  .timeline .t{color:var(--ink-mute);}
+  .bn-card{font-size:16.5px; line-height:1.9;}
+  .bn-card .lbl{font-size:11px; letter-spacing:.08em; color:var(--ink-mute); text-transform:uppercase; display:block; margin-bottom:10px;}
+
+  /* fusion */
+  .fusion-flow{display:flex; align-items:stretch; gap:14px; flex-wrap:wrap; margin-bottom:26px;}
+  .roles{display:grid; gap:10px;}
+  .role{border:var(--hard); background:#fff; padding:10px 14px; font-size:13px; box-shadow:3px 3px 0 rgba(0,0,0,.14);}
+  .role b{display:block; font-size:13.5px;}
+  .role span{color:var(--ink-mute); font-size:11.5px;}
+  .fuse-core{border:3px double #111; background:#111; color:#f2f2f2; padding:18px 22px; align-self:center; font-family:var(--pixel); font-size:15px; text-align:center; line-height:1.6;}
+  .fuse-core small{display:block; font-family:var(--mono); font-size:11.5px; color:#cfcfcf; margin-top:6px;}
+  .arrow{align-self:center; font-size:22px; font-weight:700;}
+  .logtable{width:100%; border-collapse:collapse; background:var(--panel); border:var(--hard); font-size:13px;}
+  .logtable th{background:#e9e9e9; text-align:left; padding:8px 12px; border-bottom:var(--hard); font-size:11.5px; text-transform:uppercase; letter-spacing:.07em;}
+  .logtable td{padding:9px 12px; border-bottom:1px solid var(--line);}
+
+  /* signals */
+  .dma-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:30px;}
+  .dma{border:var(--hard); background:var(--panel); padding:14px; position:relative; text-align:left; color:inherit; font:inherit; cursor:pointer;}
+  .dma span{display:block;}
+  .dma .id{font-weight:700; font-size:13.5px;}
+  .dma .nm{font-size:12px; color:var(--ink-mute); margin-bottom:10px;}
+  .dma .st{font-size:12px; border-top:1px dashed var(--line); padding-top:8px;}
+  .dma.high{background:#111; color:#f2f2f2;} .dma.high .nm,.dma.high .st{color:#bdbdbd;}
+  .dma.hatch{background:repeating-linear-gradient(45deg,#f2f2f2 0 6px,#d8d8d8 6px 9px);}
+  .dma.dots{background:radial-gradient(#c9c9c9 1px, transparent 1.4px); background-size:9px 9px;}
+  .quirks{display:flex; flex-wrap:wrap; gap:8px;}
+  .quirks .chip{font-size:12.5px;}
+
+  /* docs */
+  .docs-grid{display:grid; grid-template-columns:1fr 1fr; gap:28px;}
+  pre.snippet{background:#111; color:#e8e8e8; padding:18px; font-size:13px; overflow:auto; border:var(--hard); box-shadow:6px 6px 0 rgba(0,0,0,.14);}
+  ul.check{list-style:none; font-size:13.5px;}
+  ul.check li{margin-bottom:9px; padding-left:24px; position:relative;}
+  ul.check li::before{content:"☐"; position:absolute; left:0;}
+  ul.check li.done::before{content:"☑";}
+  footer{border-top:1px solid var(--line); padding:26px 0 40px; font-size:12.5px; color:var(--ink-mute); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+
+  @media (max-width:920px){
+    .hero-grid,.case-grid,.docs-grid{grid-template-columns:1fr;}
+    .dma-grid{grid-template-columns:repeat(2,1fr);}
+    .stage{height:440px;}
+  }
+  @media (prefers-reduced-motion:reduce){ .cursor{animation:none;} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap topbar">
+    <a class="logo" href="#top" aria-label="JalGuard home">
+      <!-- pixel water-drop glyph -->
+      <svg width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true">
+        <g fill="#111">
+          <rect x="6" y="0" width="1" height="1"/><rect x="5" y="1" width="3" height="1"/>
+          <rect x="4" y="2" width="5" height="1"/><rect x="3" y="3" width="7" height="1"/>
+          <rect x="2" y="4" width="9" height="1"/><rect x="1" y="5" width="11" height="7"/>
+          <rect x="2" y="12" width="9" height="1"/>
+        </g>
+        <g fill="#efefef"><rect x="4" y="6" width="2" height="3"/><rect x="8" y="6" width="2" height="3"/></g>
+        <g fill="#111"><rect x="4" y="7" width="2" height="1"/><rect x="8" y="7" width="2" height="1"/></g>
+      </svg>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#queue" class="active">Queue</a>
+      <a href="#case">Case</a>
+      <a href="#fusion">Fusion</a>
+      <a href="#signals">Signals</a>
+      <a href="#docs">Runbook</a>
+    </nav>
+    <span class="nav-status">INGEST <b id="ingestStatus">CONNECTING</b> · <span id="dmaCount">0</span> DMAs</span>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ═══ HERO ═══ -->
+  <div class="hero wrap">
+    <div class="hero-grid">
+      <div>
+        <h1 class="display">JALGUARD<span class="l2">NRW COMMAND</span></h1>
+        <p class="hero-sub">JalGuard watches DMA flows, pressure feeds and citizen reports —
+          flags <b>suspected loss</b>, ranks what to verify first under crew limits,
+          and stays honest when data goes stale.</p>
+        <div class="cta-row">
+          <a class="btn" href="#queue">Open Command Queue</a>
+          <a class="btn ghost" href="#fusion">Watch Fusion Decide ▸</a>
+        </div>
+        <div class="stats">
+          <span id="heroDmaCount">Loading DMAs</span><span class="dot">▪</span>
+          <span>4 roles fused</span><span class="dot">▪</span>
+          <span>6/6 invalid quarantined</span><span class="dot">▪</span>
+          <span>0 auto-dispatch</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="bubble"><span id="bubbleText"></span><span class="cursor"></span></div>
+        <canvas id="mascot" width="336" height="392" aria-label="Pixel water-drop mascot"></canvas>
+        <div class="scanlines"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ QUEUE ═══ -->
+  <section id="queue">
+    <div class="wrap">
+      <div class="sec-head"><h2>Command Queue</h2><span class="tag">ranked · factors visible · evidence-bound</span></div>
+      <p class="sec-sub">Every row shows the ranking factors (EV evidence · IM impact · SLA urgency · CR crew fit),
+        a confidence value, and a caveat when a feed is degraded. Scenario toggles replay the judge-pick replays.</p>
+
+      <div class="sc-toggle" role="group" aria-label="Scenario replay">
+        <button class="on" data-sc="reset">Baseline</button>
+        <button data-sc="A">Scenario A — billing spike</button>
+        <button data-sc="B">Scenario B — report flood</button>
+        <button data-sc="C">Scenario C — stale pressure</button>
+        <button data-sc="D">Scenario D — combined stress</button>
+        <button data-sc="E">Scenario E — case closure</button>
+      </div>
+      <div class="actions">
+        <button class="btn small" id="btnFallback" type="button">Enable fallback</button>
+        <button class="btn small" id="btnRefresh" type="button">Refresh live data</button>
+        <span id="apiMessage" role="status" aria-live="polite">Connecting to API…</span>
+      </div>
+      <div class="banner" id="cBanner" role="status"></div>
+
+      <table class="queue" aria-live="polite">
+        <thead><tr>
+          <th style="width:44px">#</th><th style="width:120px">DMA</th><th style="width:220px">Pattern</th>
+          <th>Evidence</th><th style="width:190px">Factors</th><th style="width:120px">Crew</th><th style="width:170px">Confidence</th>
+        </tr></thead>
+        <tbody id="queueBody"></tbody>
+      </table>
+      <div class="card" id="detailPanel" hidden aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ═══ CASE WORKFLOW ═══ -->
+  <section id="case">
+    <div class="wrap">
+      <div class="sec-head"><h2>Case Workflow</h2><span class="tag">human-owned · audited</span></div>
+      <p class="sec-sub">The platform proposes; a human disposes. Assign → acknowledge → resolve/escalate —
+        every transition lands in an immutable audit trail with owner, time and reason.</p>
+      <div class="case-grid">
+        <div class="card">
+          <label for="caseSelect">Active case</label>
+          <select id="caseSelect" aria-label="Select case"></select>
+          <h3 id="caseTitle">Loading cases…</h3>
+          <span class="tag" style="font-size:12px;color:var(--ink-mute)">Suspected loss — needs verification</span>
+          <div class="meta">
+            <div><div class="k">Owner</div><span id="caseOwner">CREW-N1 · crew_lead_night</span></div>
+            <div><div class="k">Status</div><b id="caseStatus">OPEN</b></div>
+            <div><div class="k">Next step</div><span id="caseNextStep">Verify before excavation</span></div>
+            <div><div class="k">Linked WO</div><span id="caseWorkOrder">—</span></div>
+          </div>
+          <div class="actions">
+            <button class="btn small" id="btnAssign">Assign crew</button>
+            <button class="btn small" id="btnAck" disabled>Acknowledge</button>
+            <button class="btn small" id="btnEsc" disabled>Escalate</button>
+            <button class="btn small" id="btnClose" disabled>Close case</button>
+            <button class="btn small" id="btnAuditJson" type="button">Download JSON audit</button>
+            <button class="btn small" id="btnAuditCsv" type="button">Download CSV audit</button>
+          </div>
+          <label for="caseNotes">Operator note</label>
+          <input id="caseNotes" type="text" maxlength="500" placeholder="Add a note to the audit trail">
+          <label for="resolutionCode">Closure resolution</label>
+          <select id="resolutionCode">
+            <option value="leak_repaired">Leak repaired</option>
+            <option value="false_positive_billing">False positive — billing</option>
+            <option value="demand_surge_cleared">Demand surge cleared</option>
+            <option value="no_fault_found">No fault found</option>
+          </select>
+          <div class="guard-note">No auto-dispatch: every action above is human-initiated. Closure records resolution code <b>leak_repaired</b> only after field verification (Scenario E).</div>
+          <ul class="timeline" id="timeline"></ul>
+        </div>
+        <div class="card bn-card">
+          <span class="lbl">Bangla alert sample · evidence-bound</span>
+          <p lang="bn" id="banglaAlert">প্রকৃত API-তে সংযোগ করা হচ্ছে…</p>
+          <div class="guard-note" id="banglaEvidence" style="margin-top:14px">সারাংশটি API-র সংরক্ষিত প্রমাণ থেকে দেখানো হবে।</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ FUSION ═══ -->
+  <section id="fusion">
+    <div class="wrap">
+      <div class="sec-head"><h2>Fusion Policy</h2><span class="tag">agreement ↑ · conflict → verification-first</span></div>
+      <p class="sec-sub">Four intelligence roles feed one fusion layer. When signals agree, confidence rises.
+        When they conflict — a report burst with flat SCADA, a stale feed under an active suspicion —
+        fusion lowers confidence and emits <b>review_required</b>.</p>
+      <div class="fusion-flow">
+        <div class="roles">
+          <div class="role"><b>R1 · Temporal / NRW Sentinel</b><span>CUSUM + baseline drift on night flow &amp; apparent loss</span></div>
+          <div class="role"><b>R2 · Hydraulic / Stress Analyst</b><span>pressure events, sensor feed status, WO age vs SLA</span></div>
+          <div class="role"><b>R3 · Citizen Signal NLP</b><span>BN/EN/Banglish · dedup · landmark→DMA · burst clustering</span></div>
+          <div class="role"><b>R4 · Impact Ranker</b><span>constrained multi-criteria: evidence × impact × SLA ÷ crew limits</span></div>
+        </div>
+        <div class="arrow">▶</div>
+        <div class="fuse-core">FUSION<br><small>confidence ∈ [0,1] · or review_required<br>per-DMA degraded mode</small></div>
+        <div class="arrow">▶</div>
+        <div class="role" style="align-self:center"><b>Ranked Queue + Cases</b><span>operator UI · audit trail · fallback ranker on model failure</span></div>
+      </div>
+      <table class="logtable" aria-label="Fusion decision log">
+        <thead><tr><th>ts (UTC)</th><th>Situation</th><th>Fusion decision</th><th>Emitted</th></tr></thead>
+        <tbody id="fusionBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══ SIGNALS ═══ -->
+  <section id="signals">
+    <div class="wrap">
+      <div class="sec-head"><h2>Signals &amp; DMA Board</h2><span class="tag">grayscale status encoding — no decorative color</span></div>
+      <p class="sec-sub">DMA cards and signal summaries are loaded from the live ranked queue. Select a DMA to inspect its latest metrics, reports, sites, and active case.</p>
+      <div class="dma-grid" id="dmaGrid"></div>
+      <div class="sec-head"><h2 style="font-size:16px">Ingest hardening</h2><span class="tag">quirks handled, not cleaned away</span></div>
+      <div class="quirks">
+        <span class="chip warn">invalid_ingest.csv → 6/6 rejected + logged</span>
+        <span class="chip">literal "null" → NULL (WO-9100)</span>
+        <span class="chip">flags "a|b" → array</span>
+        <span class="chip">language label distrusted → detect</span>
+        <span class="chip">cross-language dedup (similarity)</span>
+        <span class="chip">partial records accepted · confidence ↓</span>
+        <span class="chip">ground_truth_tag isolated from ranking</span>
+        <span class="chip">Mirpur alone → flagged, not guessed</span>
+      </div>
+      <div class="card" style="margin-top:24px">
+        <div class="sec-head"><h2 style="font-size:16px">Observability</h2><button class="btn small" id="btnRefreshObservability" type="button">Refresh</button></div>
+        <p id="healthSummary">Health: loading…</p>
+        <p id="metricsSummary">Metrics: loading…</p>
+        <p id="quarantineSummary">Quarantine: loading…</p>
+        <ul id="quarantineRows" class="timeline"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ DOCS ═══ -->
+  <section id="docs">
+    <div class="wrap">
+      <div class="sec-head"><h2>Runbook</h2><span class="tag">reproducible deploy · evidence</span></div>
+      <div class="docs-grid">
+        <div>
+          <pre class="snippet">$ ./run.sh
+$ docker compose up --build
+$ docker compose exec api python -m app.cli replay B
+$ docker compose exec api python -m app.cli replay C</pre>
+          <p style="margin-top:14px; font-size:13px; color:var(--ink-soft)">
+            Health: <b>/health</b> · Metrics: <b>/metrics</b> · Events logged: <b>ingest.rejected, fusion.decision, case.transition, role.gap</b>.
+            Extended 8-week history per DMA is generated, labelled <b>generated=true</b>, documented in DATA_NOTE.md.</p>
+        </div>
+        <div>
+          <ul class="check" id="checklist">
+            <li class="done">Working end-to-end application</li>
+            <li class="done">Setup &amp; deployment instructions</li>
+            <li>Architecture diagram: ingest → roles → fusion → app → monitoring</li>
+            <li>Evidence for ≥3 intelligence roles + validation (holdout self-test)</li>
+            <li class="done">Operator UI: queue, cases, explanations</li>
+            <li>Data note + responsible-design note (human review boundaries)</li>
+            <li>Observability evidence (metrics/logs)</li>
+            <li>Resilience demonstration (model kill → fallback ranker)</li>
+            <li>Load-test method + results</li>
+            <li>Live demo ready — scenarios B <b>and</b> C rehearsed</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="wrap">
+    <span>JALGUARD · NeuraHack 2026 Final — NSUCEC. Decision-support only: humans own every dispatch.</span>
+    <span>Wording: suspected loss · needs verification · unusual pattern. Data: synthetic Data_Pack.</span>
+  </footer>
+</main>
+
+<script type="module">
+/* ══════════════ 1 · PIXEL MASCOT (water-drop sentinel) ══════════════ */
+(function(){
+  const W=24, H=28, S=13;
+  const off=document.createElement('canvas'); off.width=W; off.height=H;
+  const octx=off.getContext('2d');
+  const cv=document.getElementById('mascot'), ctx=cv.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+
+  /* silhouette spans per row (teardrop) */
+  const spans=[[11,12],[10,13],[9,14],[8,15],[7,16],[6,17],[5,18],[4,19],[4,19],[3,20],[3,20],
+               [2,21],[2,21],[2,21],[2,21],[2,21],[2,21],[2,21],[2,21],[2,21],[3,20],[3,20],
+               [3,20],[4,19],[4,19],[5,18],[6,17]];
+  const DARK='#161616', MID='#a6a6a6', LITE='#cfcfcf', BELLY='#dedede', WHITE='#f4f4f4';
+
+  function drawSprite(blinkOn, waveOn){
+    octx.clearRect(0,0,W,H);
+    for(let r=0;r<spans.length;r++){
+      const [a,b]=spans[r];
+      for(let c=a;c<=b;c++){
+        const edge=(c===a||c===b);
+        let col= edge? DARK : (r<=9? LITE : (r>=21&&r<=25&&c>7&&c<16? BELLY : MID));
+        octx.fillStyle=col; octx.fillRect(c,r,1,1);
+      }
+    }
+    /* eyes */
+    if(blinkOn){
+      octx.fillStyle=DARK;
+      octx.fillRect(6,12,4,1); octx.fillRect(14,12,4,1);
+    }else{
+      octx.fillStyle=DARK;
+      octx.fillRect(6,10,4,5); octx.fillRect(14,10,4,5);
+      octx.fillStyle=WHITE;
+      octx.fillRect(7,11,1,2); octx.fillRect(15,11,1,2);
+    }
+    /* mouth (small w-smile) */
+    octx.fillStyle=DARK;
+    octx.fillRect(11,16,2,1); octx.fillRect(10,17,1,1); octx.fillRect(13,17,1,1);
+    /* cheeks */
+    octx.fillStyle='#e2e2e2';
+    octx.fillRect(4,15,2,1); octx.fillRect(18,15,2,1);
+    /* arms: idle stubs; wave lifts right arm */
+    octx.fillStyle=DARK;
+    octx.fillRect(0,16,2,3);
+    if(waveOn){ octx.fillRect(22,10,2,7); } else { octx.fillRect(22,16,2,3); }
+    /* feet */
+    octx.fillRect(6,27,3,1); octx.fillRect(15,27,3,1);
+  }
+
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t0=performance.now(), nextBlink=t0+3200, blinkUntil=0, nextWave=t0+6000, waveUntil=0;
+
+  function frame(now){
+    if(now>nextBlink){ blinkUntil=now+150; nextBlink=now+2600+Math.random()*2200; }
+    if(now>nextWave){ waveUntil=now+1300; nextWave=now+5200+Math.random()*3000; }
+    const blink=now<blinkUntil, wave=now<waveUntil;
+    drawSprite(blink,wave);
+
+    const bob=reduce?0:Math.round(Math.sin(now/420)*4);          // gentle bob
+    ctx.clearRect(0,0,cv.width,cv.height);
+
+    /* ground shadow puddle */
+    ctx.fillStyle='rgba(0,0,0,.14)';
+    ctx.beginPath();
+    ctx.ellipse(cv.width/2, cv.height-14, 96+bob*2, 10, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    /* blit sprite scaled, no smoothing (keep feet inside canvas) */
+    ctx.drawImage(off, 0,0,W,H, 0, 14+bob, W*S, H*S);
+
+    /* long horizontal streaks bleeding from the silhouette (reference vibe) */
+    ctx.fillStyle='rgba(0,0,0,.22)';
+    for(let i=0;i<5;i++){
+      const y=60+Math.random()*260, len=40+Math.random()*150;
+      const x0=Math.max(8, Math.random()<.5
+        ? cv.width/2-150-Math.random()*60
+        : cv.width/2+120+Math.random()*40);
+      ctx.fillRect(x0, y, len, 1.5);
+    }
+
+    /* glitch slices: copy strips of the canvas shifted sideways */
+    if(!reduce){
+      const snap=document.createElement('canvas'); snap.width=cv.width; snap.height=cv.height;
+      snap.getContext('2d').drawImage(cv,0,0);
+      const bands=2+Math.floor(Math.random()*3);
+      for(let i=0;i<bands;i++){
+        const y=40+Math.random()*300, h=5+Math.random()*16, dx=(Math.random()*26-13)|0;
+        ctx.drawImage(snap, 0,y,cv.width,h, dx,y,cv.width,h);
+      }
+    }
+    /* CRT scanlines */
+    ctx.fillStyle='rgba(0,0,0,.10)';
+    for(let y=0;y<cv.height;y+=4) ctx.fillRect(0,y,cv.width,1);
+
+    requestAnimationFrame(frame);
+  }
+  drawSprite(false,false);
+  requestAnimationFrame(frame);
+})();
+
+/* ══════════════ 2 · TYPING SPEECH BUBBLE ══════════════ */
+(function(){
+  const msgs=[
+    "Flow metrics, pressure feeds, and citizen reports inform the verification queue.",
+    "Every dispatch and case transition remains under human control.",
+    "Stale or missing signals reduce confidence and are surfaced as caveats."
+  ];
+  const el=document.getElementById('bubbleText');
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let i=0;
+  function type(m,done){
+    let j=0; el.textContent='';
+    const iv=setInterval(()=>{
+      el.textContent=m.slice(0,++j);
+      if(j>=m.length){clearInterval(iv); setTimeout(done, 2600);}
+    },28);
+  }
+  function next(){ type(msgs[i++ % msgs.length], next); }
+  if(reduce){ el.textContent=msgs[0]; } else { next(); }
+})();
+
+/* ══════════════ 3 · FASTAPI DATA AND QUEUE ══════════════ */
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/+$/, "");
+const dashboard = {
+  queue: [],
+  cases: [],
+  selectedCaseId: null,
+  activeScenario: "baseline",
+  fallbackMode: false,
+  globalIngestStatus: "ok",
+  busy: false
+};
+const byId = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers }
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`${options.method || "GET"} ${path}: HTTP ${response.status}${body ? ` — ${body}` : ""}`);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function showMessage(message, isError = false) {
+  const el = byId("apiMessage");
+  el.textContent = message;
+  el.style.color = isError ? "#8b0000" : "";
+}
+
+async function runAction(action) {
+  try {
+    await action();
+  } catch (error) {
+    showMessage(error instanceof Error ? error.message : String(error), true);
+  }
+}
+
+function setBusy(busy) {
+  dashboard.busy = busy;
+  document.querySelectorAll("button").forEach((button) => { button.disabled = busy; });
+  if (!busy) updateCaseControls();
+}
+
+function formatFactor(value) {
+  const score = Math.max(0, Math.min(1, Number(value) || 0));
+  const blocks = Math.round(score * 5);
+  return `<span class="cells">${"■".repeat(blocks)}${"□".repeat(5 - blocks)}</span><div class="lbl">${score.toFixed(2)}</div>`;
+}
+
+function evidenceFor(item) {
+  const entries = Object.values(item.evidence || {}).flat().filter(Boolean);
+  const explanation = item.explanation ? [item.explanation] : [];
+  const hydraulicConfidence = item.hydraulic_confidence == null
+    ? []
+    : [`Hydraulic confidence: ${Number(item.hydraulic_confidence).toFixed(2)}`];
+  return [...entries, ...explanation, ...hydraulicConfidence, ...(item.caveats || [])];
+}
+
+function renderQueue() {
+  const body = byId("queueBody");
+  body.innerHTML = "";
+  dashboard.queue.forEach((item) => {
+    const patterns = item.patterns?.length ? item.patterns.join(" · ") : item.policy_action;
+    const evidence = evidenceFor(item);
+    const factors = item.factor_breakdown || item.factors || {};
+    const gap = (item.role_gaps || []).join(", ");
+    const confidenceClass = item.rank_frozen ? "stale" : item.review_required ? "rr" : item.confidence >= 0.75 ? "high" : "med";
+    const badges = [
+      item.review_required ? '<span class="badge rr">review required</span>' : "",
+      item.rank_frozen ? '<span class="badge stale">rank frozen</span>' : "",
+      gap ? `<span class="badge low">role gap: ${escapeHtml(gap)}</span>` : ""
+    ].filter(Boolean).join(" ");
+    const row = document.createElement("tr");
+    row.className = "case-row";
+    row.innerHTML = `
+      <td class="rank">${escapeHtml(item.rank)}</td>
+      <td class="dma-id"><button class="btn small" type="button" data-dma="${escapeHtml(item.dma_id)}">${escapeHtml(item.dma_id)}</button></td>
+      <td><span class="pattern">${escapeHtml(patterns)}</span><span class="caveat">${escapeHtml(item.policy_action || "")}</span></td>
+      <td><div class="chips">${evidence.map((line) => `<span class="chip">${escapeHtml(line)}</span>`).join("")}</div></td>
+      <td><div class="factors">${[
+        ["TEMP", factors.temporal], ["HYD", factors.hydraulic], ["CIT", factors.citizen],
+        ["SITE", factors.critical_sites], ["SLA", factors.sla]
+      ].map(([label, value]) => `<div class="factor" title="${label === "TEMP" ? "Temporal / NRW" : label === "HYD" ? "Hydraulic / Stress" : label === "CIT" ? "Citizen NLP" : label === "SITE" ? "Critical Sites" : "SLA Urgency"}">${formatFactor(value)}<div class="lbl">${label === "TEMP" ? "Temporal" : label === "HYD" ? "Hydraulic" : label === "CIT" ? "Citizen" : label === "SITE" ? "Sites" : "SLA"}</div></div>`).join("")}</div></td>
+      <td style="font-size:12.5px">${escapeHtml(item.dispatch_status || item.recommended_crew_type || "—")}</td>
+      <td class="conf"><span class="badge ${confidenceClass}">${Number(item.confidence ?? 0).toFixed(2)}</span>
+        ${badges}<span class="caveat">${escapeHtml(item.next_step || item.explanation || "")}</span></td>`;
+    body.appendChild(row);
+  });
+
+  byId("ingestStatus").textContent = dashboard.globalIngestStatus.toUpperCase();
+  byId("dmaCount").textContent = String(dashboard.queue.length);
+  byId("heroDmaCount").textContent = `${dashboard.queue.length} DMAs watched`;
+  byId("cBanner").textContent = dashboard.globalIngestStatus === "degraded"
+    ? "GLOBAL INGEST DEGRADED — one or more sensor feeds require review."
+    : dashboard.globalIngestStatus === "down" ? "GLOBAL INGEST DOWN — use caution; data may be unavailable." : "";
+  byId("cBanner").classList.toggle("show", dashboard.globalIngestStatus !== "ok");
+  byId("btnFallback").textContent = dashboard.fallbackMode ? "Disable fallback" : "Enable fallback";
+  renderFusion();
+  renderDmaCards();
+  renderBanglaAlert();
+}
+
+function renderFusion() {
+  byId("fusionBody").innerHTML = dashboard.queue.map((item) => `
+    <tr>
+      <td>${escapeHtml(item.dma_id)}</td>
+      <td>${escapeHtml((item.patterns || []).join(", ") || "No pattern reported")}</td>
+      <td>${escapeHtml(item.policy_action || item.next_step || "—")}</td>
+      <td>${item.review_required ? '<span class="badge rr">review_required</span>' : '<span class="badge high">review not required</span>'}
+        <span class="badge low">${Number(item.confidence ?? 0).toFixed(2)}</span>
+        ${(item.role_gaps || []).map((gap) => `<span class="badge stale">${escapeHtml(gap)}</span>`).join(" ")}</td>
+    </tr>`).join("");
+}
+
+function renderBanglaAlert() {
+  const first = dashboard.queue[0];
+  if (!first) return;
+  byId("banglaAlert").textContent = first.bangla_alert_summary || "সংরক্ষিত তথ্য দিয়ে যাচাই প্রয়োজন।";
+  byId("bubbleText").textContent = first.bangla_alert_summary || "সংরক্ষিত তথ্য দিয়ে যাচাই প্রয়োজন।";
+  byId("banglaEvidence").textContent =
+    `${first.dma_id} · confidence ${Number(first.confidence ?? 0).toFixed(2)} · ${first.review_required ? "human review required" : "monitoring recommendation"}`;
+}
+
+async function refreshQueue() {
+  const data = await request("/api/queue");
+  dashboard.queue = data.queue || [];
+  dashboard.globalIngestStatus = data.global_ingest_status || "ok";
+  dashboard.fallbackMode = Boolean(data.fallback_mode);
+  renderQueue();
+}
+
+function setBusyAndRun(action) {
+  setBusy(true);
+  return runAction(action).finally(() => setBusy(false));
+}
+
+document.querySelectorAll(".sc-toggle button").forEach((button) => {
+  button.addEventListener("click", () => setBusyAndRun(async () => {
+    const scenario = button.dataset.sc;
+    document.querySelectorAll(".sc-toggle button").forEach((entry) => entry.classList.toggle("on", entry === button));
+    if (scenario === "reset") {
+      await request("/api/scenarios/reset", { method: "POST" });
+      dashboard.activeScenario = "baseline";
+    } else {
+      await request(`/api/scenarios/${encodeURIComponent(scenario)}/replay`, { method: "POST" });
+      dashboard.activeScenario = scenario;
+    }
+    await refreshDashboard();
+    showMessage(scenario === "reset" ? "Baseline restored." : `Scenario ${scenario} replayed.`);
+  }));
+});
+
+byId("btnRefresh").addEventListener("click", () => setBusyAndRun(async () => {
+  await refreshDashboard();
+  showMessage("Live API data refreshed.");
+}));
+
+byId("btnFallback").addEventListener("click", () => setBusyAndRun(async () => {
+  const result = await request("/api/resilience/fallback", {
+    method: "POST",
+    body: JSON.stringify({ enabled: !dashboard.fallbackMode })
+  });
+  dashboard.fallbackMode = Boolean(result.fallback_mode);
+  await refreshDashboard();
+  showMessage(`Fallback mode ${dashboard.fallbackMode ? "enabled" : "disabled"}.`);
+}));
+
+/* ══════════════ 4 · CASE WORKFLOW ══════════════ */
+async function refreshCases() {
+  const data = await request("/api/cases");
+  dashboard.cases = data.cases || [];
+  if (!dashboard.cases.some((item) => item.case_id === dashboard.selectedCaseId)) {
+    dashboard.selectedCaseId =
+      dashboard.cases.find((item) => item.case_id === "CASE-WO-8831")?.case_id ||
+      dashboard.cases.find((item) => item.status !== "closed")?.case_id ||
+      dashboard.cases[0]?.case_id ||
+      null;
+  }
+  renderCases();
+}
+
+function selectedCase() {
+  return dashboard.cases.find((item) => item.case_id === dashboard.selectedCaseId) || null;
+}
+
+function updateCaseControls() {
+  const current = selectedCase();
+  const status = current?.status;
+  byId("btnAssign").disabled = dashboard.busy || !current || status === "closed";
+  byId("btnAck").disabled = dashboard.busy || !current || !["open", "assigned"].includes(status);
+  byId("btnEsc").disabled = dashboard.busy || !current || !["open", "assigned", "acknowledged"].includes(status);
+  byId("btnClose").disabled = dashboard.busy || !current || status === "closed";
+  byId("btnAuditJson").disabled = dashboard.busy || !current;
+  byId("btnAuditCsv").disabled = dashboard.busy || !current;
+}
+
+function renderCases() {
+  const selector = byId("caseSelect");
+  selector.innerHTML = dashboard.cases.map((item) =>
+    `<option value="${escapeHtml(item.case_id)}">${escapeHtml(item.case_id)} · ${escapeHtml(item.dma_id)} · ${escapeHtml(item.status)}</option>`
+  ).join("");
+  selector.value = dashboard.selectedCaseId || "";
+
+  const current = selectedCase();
+  if (!current) {
+    byId("caseTitle").textContent = "No cases available";
+    byId("caseOwner").textContent = "—";
+    byId("caseStatus").textContent = "—";
+    byId("caseWorkOrder").textContent = "—";
+    byId("timeline").replaceChildren();
+    updateCaseControls();
+    return;
+  }
+
+  byId("caseTitle").textContent = current.case_id;
+  byId("caseOwner").textContent = current.owner || "Unassigned";
+  byId("caseStatus").textContent = current.status.toUpperCase();
+  byId("caseWorkOrder").textContent = current.wo_id || "No linked work order";
+  const queueEntry = dashboard.queue.find((item) => item.dma_id === current.dma_id);
+  byId("caseNextStep").textContent = queueEntry?.next_step || "Needs operator review";
+  const timeline = byId("timeline");
+  timeline.innerHTML = (current.audit_history || []).slice().reverse().map((entry) => `
+    <li><span class="t">${escapeHtml(entry.ts)}</span> — ${escapeHtml(entry.actor)}:
+      <b>${escapeHtml(entry.action)}</b> ${escapeHtml(entry.from_status || "new")} → ${escapeHtml(entry.to_status)}
+      ${entry.owner ? ` · owner ${escapeHtml(entry.owner)}` : ""}
+      ${entry.notes ? ` · ${escapeHtml(entry.notes)}` : ""}</li>
+  `).join("");
+  updateCaseControls();
+}
+
+byId("caseSelect").addEventListener("change", (event) => {
+  dashboard.selectedCaseId = event.target.value;
+  renderCases();
+});
+
+async function transitionCase(action) {
+  const current = selectedCase();
+  if (!current) throw new Error("Select a case before requesting a transition.");
+  const payload = {
+    actor: "operator_ui",
+    notes: byId("caseNotes").value.trim() || null
+  };
+  if (action === "assign") {
+    payload.owner = current.owner || "crew_lead_night";
+    payload.crew_id = "CREW-N1";
+  }
+  if (action === "close") payload.resolution_code = byId("resolutionCode").value;
+  await request(`/api/cases/${encodeURIComponent(current.case_id)}/${action}`, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+  byId("caseNotes").value = "";
+  await refreshDashboard();
+  showMessage(`Case ${current.case_id}: ${action} recorded in the audit trail.`);
+}
+
+[
+  ["btnAssign", "assign"],
+  ["btnAck", "acknowledge"],
+  ["btnEsc", "escalate"],
+  ["btnClose", "close"]
+].forEach(([id, action]) => {
+  byId(id).addEventListener("click", () => setBusyAndRun(() => transitionCase(action)));
+});
+
+async function downloadAudit(format) {
+  const current = selectedCase();
+  if (!current) throw new Error("Select a case before exporting its audit.");
+  const path = `/api/cases/${encodeURIComponent(current.case_id)}/audit/export?format=${format}`;
+  const response = await fetch(`${API_BASE_URL}${path}`);
+  if (!response.ok) throw new Error(`Audit export failed: HTTP ${response.status}`);
+  const blob = await response.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${current.case_id}-audit.${format}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+byId("btnAuditJson").addEventListener("click", () => setBusyAndRun(() => downloadAudit("json")));
+byId("btnAuditCsv").addEventListener("click", () => setBusyAndRun(() => downloadAudit("csv")));
+
+/* ══════════════ 5 · DMA DETAILS AND OBSERVABILITY ══════════════ */
+function renderDmaCards() {
+  byId("dmaGrid").innerHTML = dashboard.queue.map((item) => {
+    const patterns = item.patterns || [];
+    const cls = item.rank_frozen || item.role_gaps?.length ? "hatch" :
+      patterns.includes("billing_artifact") ? "dots" :
+      patterns.includes("physical_leak_suspected") ? "high" : "dots";
+    const signal = patterns.length ? patterns.join(" · ") : item.policy_action;
+    return `<button type="button" class="dma ${cls}" data-dma="${escapeHtml(item.dma_id)}">
+      <span class="id">${escapeHtml(item.dma_id)}</span>
+      <span class="nm">${escapeHtml(item.dma_name || item.dma_id)}</span>
+      <span class="st">${escapeHtml(signal || "No pattern reported")}</span>
+    </button>`;
+  }).join("");
+}
+
+async function showDmaDetails(dmaId) {
+  const data = await request(`/api/dmas/${encodeURIComponent(dmaId)}`);
+  const metrics = (data.recent_metrics || []).slice(0, 5);
+  const workOrders = data.open_work_orders || [];
+  const reports = data.citizen_reports || [];
+  const sites = data.critical_sites || [];
+  const activeCase = data.active_case;
+  const panel = byId("detailPanel");
+  panel.innerHTML = `
+    <h3>${escapeHtml(data.dma?.name || dmaId)} · ${escapeHtml(dmaId)}</h3>
+    <p>Reports: ${escapeHtml(data.raw_report_count ?? 0)} raw / ${escapeHtml(data.unique_report_count ?? 0)} unique
+      · Active case: ${escapeHtml(activeCase?.case_id || "none")}</p>
+    <h4>Recent metrics</h4>
+    <ul>${metrics.map((metric) => `<li>${escapeHtml(metric.ts)} · night flow ${escapeHtml(metric.night_flow_kl_h)} kL/h
+      · inflow ${escapeHtml(metric.inflow_kl ?? "unavailable")} kL · flags ${escapeHtml((metric.data_quality_flags || []).join(", "))}</li>`).join("") || "<li>No recent metrics.</li>"}</ul>
+    <h4>Open work orders</h4>
+    <ul>${workOrders.map((order) => `<li>${escapeHtml(order.wo_id)} · ${escapeHtml(order.type)} · ${escapeHtml(order.status)}
+      · SLA ${escapeHtml(order.sla_hours_remaining ?? "unknown")} h</li>`).join("") || "<li>None.</li>"}</ul>
+    <h4>Critical sites</h4>
+    <ul>${sites.map((site) => `<li>${escapeHtml(site.name)} (${escapeHtml(site.site_type)})</li>`).join("") || "<li>None listed.</li>"}</ul>
+    <h4>Citizen reports</h4>
+    <ul>${reports.slice(0, 5).map((report) => `<li>${escapeHtml(report.ts)} · ${escapeHtml(report.text)}
+      ${report.duplicate ? " · duplicate" : ""}</li>`).join("") || "<li>None.</li>"}</ul>`;
+  panel.hidden = false;
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+byId("queueBody").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dma]");
+  if (button) setBusyAndRun(() => showDmaDetails(button.dataset.dma));
+});
+byId("dmaGrid").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-dma]");
+  if (button) setBusyAndRun(() => showDmaDetails(button.dataset.dma));
+});
+
+async function refreshObservability() {
+  const [health, metrics, quarantine] = await Promise.all([
+    request("/health"),
+    request("/metrics"),
+    request("/api/ingest/quarantine")
+  ]);
+  byId("healthSummary").textContent =
+    `Health: ${health.status} · DB ${health.db_ok ? "ok" : "error"} · ${health.global_ingest_status} · ${health.loaded_dmas} DMAs · policy ${health.policy_version}`;
+  byId("metricsSummary").textContent =
+    `Metrics: ${metrics.requests_total} requests · ${metrics.ingest_rejected_total} rejected · ${metrics.fusion_decisions_total} fusion decisions · ${metrics.case_transitions_total} case transitions · fallback ${metrics.fallback_active}`;
+  byId("quarantineSummary").textContent = `Quarantine: ${quarantine.count} rejected rows`;
+  byId("quarantineRows").innerHTML = (quarantine.rows || []).map((row) =>
+    `<li>${escapeHtml(row.source_file)} row ${escapeHtml(row.row_index)} · ${escapeHtml(row.reason)}</li>`
+  ).join("");
+}
+
+async function refreshDashboard() {
+  await refreshQueue();
+  await Promise.all([refreshCases(), refreshObservability()]);
+}
+
+byId("btnRefreshObservability").addEventListener("click", () =>
+  setBusyAndRun(async () => {
+    await refreshObservability();
+    showMessage("Health, metrics, and quarantine refreshed.");
+  })
+);
+
+runAction(async () => {
+  await refreshDashboard();
+  showMessage(`Connected to ${API_BASE_URL}. Live dashboard data loaded.`);
+});
+
+/* ══════════════ 6 · NAV ACTIVE STATE ══════════════ */
+(function(){
+  const links=[...document.querySelectorAll('nav a')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+  window.addEventListener('scroll',()=>{
+    const y=window.scrollY;
+    let i=-1;
+    secs.forEach((s,j)=>{ if(s && s.offsetTop-100<=y) i=j; });
+    links.forEach((a,j)=>a.classList.toggle('active', j===i));
+  },{passive:true});
+})();
+</script>
+</body>
+</html>
